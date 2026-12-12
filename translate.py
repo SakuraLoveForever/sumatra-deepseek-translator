@@ -106,7 +106,8 @@ class Translator:
         controls = ttk.Frame(self.root)
         controls.pack(fill='x')
         self.translate_button = ttk.Button(controls, text='重试', width=5, command=self.start)
-        ttk.Button(controls, text='复制', width=5, command=self.copy).pack(side='right')
+        self.copy_button = ttk.Button(controls, text='复制', width=5, command=self.copy, state='disabled')
+        self.copy_button.pack(side='right')
         self.status = tk.StringVar(value='翻译中…')
         ttk.Label(controls, textvariable=self.status, wraplength=190).pack(side='left')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -163,6 +164,7 @@ class Translator:
         self.first = True
         self.started = time.monotonic()
         self.translate_button.configure(state='disabled')
+        self.copy_button.configure(state='disabled')
         self.output.configure(state='normal')
         self.output.delete('1.0', 'end')
         self.output.configure(state='disabled')
@@ -214,6 +216,8 @@ class Translator:
                 if not value.startswith('翻译完成') and value != '测试完成':
                     self.translate_button.pack(side='right', padx=4)
         if changed:
+            if self.output.get('1.0', 'end-1c').strip():
+                self.copy_button.configure(state='normal')
             self.fit_result()
         self.root.after(50, self.poll)
 
@@ -230,8 +234,11 @@ class Translator:
         self.root.geometry('')
 
     def copy(self):
+        result = self.output.get('1.0', 'end-1c')
+        if not result.strip():
+            return
         self.root.clipboard_clear()
-        self.root.clipboard_append(self.output.get('1.0', 'end-1c'))
+        self.root.clipboard_append(result)
 
     def focus_left(self, _event=None):
         if not self.dismiss_ready or self.closed.is_set():

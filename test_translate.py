@@ -3,7 +3,7 @@ import io
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import http.client
 import http.server
 import queue
@@ -12,6 +12,41 @@ import time
 
 
 class TranslationTest(unittest.TestCase):
+    def test_copy_does_not_clear_clipboard_before_translation(self):
+        import translate as app
+
+        window = app.Translator.__new__(app.Translator)
+        window.root = Mock()
+        window.output = Mock()
+        for empty in ('', ' \n'):
+            window.output.get.return_value = empty
+            window.copy()
+        window.root.clipboard_clear.assert_not_called()
+        window.root.clipboard_append.assert_not_called()
+
+        window.output.get.return_value = '译文\n第二行'
+        window.copy()
+        window.root.clipboard_clear.assert_called_once_with()
+        window.root.clipboard_append.assert_called_once_with('译文\n第二行')
+
+    def test_copy_button_enables_only_after_visible_translation(self):
+        import translate as app
+
+        window = app.Translator('example')
+        try:
+            self.assertTrue(window.copy_button.instate(['disabled']))
+            window.events.put(('text', ' '))
+            window.poll()
+            self.assertTrue(window.copy_button.instate(['disabled']))
+            window.events.put(('text', '译文'))
+            window.poll()
+            self.assertFalse(window.copy_button.instate(['disabled']))
+            with patch.object(window, 'load_key', return_value='test-key'), patch.object(app.threading, 'Thread'):
+                window.start()
+            self.assertTrue(window.copy_button.instate(['disabled']))
+        finally:
+            window.close()
+
     def test_popup_closes_after_focus_moves_outside(self):
         import tkinter as tk
         import translate as app
